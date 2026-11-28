@@ -1,0 +1,16 @@
+{
+  "name": "glossarist-deploy",
+  "private": true,
+  "description": "Deploy template for a Glossarist vocabulary service on Cloudflare Workers",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "ingest": "node scripts/ingest.mjs"
+  },
+  "dependencies": {
+    "glossarist-mcp": "^0.1.2",
+    "glossarist-sparql": "^0.1.2"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}
