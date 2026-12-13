@@ -1,14 +1,50 @@
-# glossarist-deploy — your vocabulary service on Cloudflare
+# glossarist-deploy (legacy template)
 
-Deploy a complete Glossarist vocabulary service (human browser + REST API + SPARQL + MCP + dereferenceable IRIs + DCAT/PROV + conformance) to your own Cloudflare account in one command. Your data stays yours: the dataset repository remains the source of truth; this service is a read-only projection of it.
+> **Superseded.** Do not deploy from this template. Every capability it
+> described is now built into [glossarist-server](https://github.com/glossarist/glossarist-server)
+> itself, with a safer, verified, one-command journey. This repository is
+> kept as a historical reference; its `wrangler.jsonc` carries placeholder
+> ids only.
+
+## The canonical journey (use this instead)
+
+```sh
+# 0. One command from zero — scaffold, build, and run the COMPLETE server
+#    locally with zero Cloudflare account (no login, no ids, no secrets):
+git clone https://github.com/glossarist/glossarist-server.git
+cd glossarist-server && npm install
+npm run init -- my-vocab --title "My Vocabulary"
+
+# 1. Provision your own Cloudflare resources (D1 + schema, R2, KV switch,
+#    Vectorize with the register metadata index), write the wrangler config,
+#    and deploy:
+npm run provision -- --name my-vocab --mounts vocab \
+     --canonical-origin https://vocab.example.org --route vocab.example.org --deploy
+npx wrangler secret put ADMIN_TOKEN -c wrangler.my-vocab.jsonc
+npx wrangler deploy -c wrangler.my-vocab.jsonc
+
+# 2. Load the build and flip the serving switch (bundled GLOSS ontologies
+#    upload automatically; the switch refuses a half-built release):
+ADMIN_TOKEN=<token> npm run ingest -- --site my-vocab/dist --push \
+     --config wrangler.my-vocab.jsonc --r2-via https://vocab.example.org
+
+# 3. Verify: the deployment-agnostic golden suite + real-browser smoke:
+npm run verify -- https://vocab.example.org --config wrangler.my-vocab.jsonc
+```
+
+Full walkthrough (semantic embeddings, Ask, teardown, rollback, and the
+reusable GitHub Actions workflow): [docs/end-to-end.md](https://github.com/glossarist/glossarist-server/blob/main/docs/end-to-end.md)
+in glossarist-server.
 
 ## What you get
 
 | Surface | Route |
 |---|---|
-| Human concept browser (static, 5-language) | `/vocab/` |
+| Human concept browser (multilingual) | `/vocab/` |
+| Interactive API explorer | `/docs` |
 | FAIR identifiers (303 content negotiation) | `/id/{register}/concept/{uuid}` |
 | REST API | `/v1/*` — see `/openapi.json` |
+| Ask-the-register (cited answers) | `/v1/ask` |
 | SPARQL 1.1 subset (read-only, cost-limited) | `/sparql` |
 | Model Context Protocol for AI agents | `/mcp` |
 | DCAT catalog · PROV-O provenance | `/dcat` · `/prov` |
@@ -16,42 +52,24 @@ Deploy a complete Glossarist vocabulary service (human browser + REST API + SPAR
 | Conformance self-check | `/conformance` |
 | AI-crawler index | `/llms.txt` · `/llms-full.txt` |
 
-## Prerequisites
-
-- A Cloudflare account (free tier works: Workers, D1, R2, KV free allowances cover a small register)
-- Node.js ≥ 20 and npm
-- `npx wrangler login`
-
-## Deploy
-
-```sh
-npm install
-npx wrangler d1 create glossarist          # note the database_id
-npx wrangler r2 bucket create glossarist-artifacts
-npx wrangler vectorize create glossarist-semantic --dimensions 1024 --metric cosine
-npx wrangler kv namespace create VERSIONS  # note the id
-
-# put the ids into wrangler.jsonc (d1 database_id, kv namespace id)
-
-# ingest your concept-browser build (the output of a glossarist dataset build):
-node scripts/ingest.mjs --data ../your-dataset/dist/data \
-  --ontologies ../concept-model/dist-ontologies \
-  --site ../your-dataset/dist --build-id $(date +%Y-%m-%d) --push
-
-npx wrangler deploy
-```
-
-Then: `npx wrangler secret put ADMIN_TOKEN` (random hex) to enable the semantic-seeding route, and walk `GET /admin/embed?token=…&cursor=…` until it reports `done` — that fills the vector search index.
-
 ## Data ownership
 
 - Your **dataset repository** (git) is the single source of truth. Proposals and edits flow through the register procedure as pull requests — the service never writes to your repo.
 - Re-ingest whenever your dataset publishes a new build; the served indexes and the static site flip atomically per build id.
 - Rights statements are carried on every artifact; your copyright is never asserted away.
 
+## Why this template was retired
+
+The previous version of this repository hardcoded resource names and ids and
+instructed manual `wrangler` provisioning that missed the Vectorize register
+metadata index and the serving-switch parity gate. glossarist-server now
+provisions everything itself (`scripts/new-deployment.mjs`) with validation,
+per-deployment resource names, idempotent teardown, and a verification gate —
+so the template duplicated it badly. Use glossarist-server directly.
+
 ## Upstream
 
-This template deploys [glossarist-server](https://github.com/glossarist/glossarist-server) ([glossarist-sparql](https://github.com/glossarist/glossarist-sparql), [glossarist-mcp](https://github.com/glossarist/glossarist-mcp)) and serves a [concept-browser](https://github.com/glossarist/concept-browser) build. Reference deployment: https://vocab.oimlsmart.org (OIML VIM/VIML).
+Reference deployment: https://vocab.oimlsmart.org (OIML VIM/VIML).
 
 ## License
 
